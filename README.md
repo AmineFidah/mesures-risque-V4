@@ -2,7 +2,7 @@
 
 **INSEA — 2e année Actuariat et Finance · Cours de M. Mohammed Mraoua · 2026–2027**
 
-Amine Fidah · Mouad Mechdali · Taha Rachidi El Bachir · Samir Lhawa
+Amine Fidah · Samir Lhawa
 
 ---
 
@@ -22,17 +22,17 @@ Horizon d'un an, montants en MDH, perte comptée positivement. L'institution est
 | Bloc | Paramètres |
 |---|---|
 | Actions MASI | 300 MDH |
-| Actions zone euro | 200 MDH investis dans l'indice CAC 40. Perte en MAD : $200\,\bigl(1-(1+R_{CAC})(1+R_{EUR/MAD})\bigr)$ |
+| Actions zone euro | 200 MDH investis dans l'indice CAC 40. Perte en MAD : $`200\,\bigl(1-(1+R_{CAC})(1+R_{EUR/MAD})\bigr)`$ |
 | Obligations longues | 700 MDH, duration 10 |
 
 **Année de backtesting du groupe : 2019.** Les estimations utilisent les 500 séances communes précédant le 31/12/2018 (aucune donnée de 2019).
 
 ### Modèle (règles communes de l'énoncé)
 
-- **Actions :** perte $V(1-e^{r})$, avec $r$ normal de moyenne 6 % ; volatilité annuelle = volatilité journalière $\times\sqrt{250}$.
-- **Poche européenne :** rendement en dirhams $r_C+r_F$ (CAC 40 + change), couple $(r_C,r_F)$ supposé binormal.
-- **Obligations :** perte $V\times D\times\Delta y$, avec $\Delta y\sim\mathcal N(0;1\%^2)$, soit $L_3\sim\mathcal N(0,70^2)$.
-- **Dépendance :** taus de Kendall estimés sur rendements hebdomadaires entre les deux poches actions ; 0,2 entre actions et obligations ; $\rho=\sin(\pi\tau/2)$. Simulation de $r=F^{-1}(1-U)$ pour que les pertes soient positivement dépendantes.
+- **Actions :** perte $`V(1-e^{r})`$, avec $`r`$ normal de moyenne 6 % ; volatilité annuelle = volatilité journalière $`\times\sqrt{250}`$.
+- **Poche européenne :** rendement en dirhams $`r_C+r_F`$ (CAC 40 + change), couple $`(r_C,r_F)`$ supposé binormal.
+- **Obligations :** perte $`V\times D\times\Delta y`$, avec $`\Delta y\sim\mathcal N(0;1\%^2)`$, soit $`L_3\sim\mathcal N(0,70^2)`$.
+- **Dépendance :** taus de Kendall estimés sur rendements hebdomadaires entre les deux poches actions ; 0,2 entre actions et obligations ; $`\rho=\sin(\pi\tau/2)`$. Simulation de $`r=F^{-1}(1-U)`$ pour que les pertes soient positivement dépendantes.
 
 ### Données
 
@@ -43,13 +43,13 @@ Horizon d'un an, montants en MDH, perte comptée positivement. L'institution est
 ## Travail demandé
 
 ### Étape 1 — Mesurer
-Modéliser la perte à un an de chaque bloc et calculer $\mathrm{VaR}_{99,5\%}$ et $\mathrm{ES}_{99\%}$, en forme fermée quand c'est possible, sinon par simulation ($10^6$ tirages, graine fixée). Commenter le rapport ES/VaR.
+Modéliser la perte à un an de chaque bloc et calculer $`\mathrm{VaR}_{99,5\%}`$ et $`\mathrm{ES}_{99\%}`$, en forme fermée quand c'est possible, sinon par simulation ($`10^6`$ tirages, graine fixée). Commenter le rapport ES/VaR.
 
 ### Étape 2 — Estimer
-Sur le bloc de marché (poche actions, données journalières) : estimer $\mathrm{VaR}_{99\%}$ et $\mathrm{ES}_{97,5\%}$ à un jour par trois méthodes (empirique, normale ajustée, valeurs extrêmes POT) ; intervalle de confiance bootstrap à 95 % pour l'estimateur empirique ; passage de la volatilité journalière à la volatilité annuelle et limite de cette conversion.
+Sur le bloc de marché (poche actions, données journalières) : estimer $`\mathrm{VaR}_{99\%}`$ et $`\mathrm{ES}_{97,5\%}`$ à un jour par trois méthodes (empirique, normale ajustée, valeurs extrêmes POT) ; intervalle de confiance bootstrap à 95 % pour l'estimateur empirique ; passage de la volatilité journalière à la volatilité annuelle et limite de cette conversion.
 
 ### Étape 3 — Tester
-Sur 2019, fenêtre glissante de 500 jours : exceptions de la VaR à 99 %, test de Kupiec, statistique $Z_2$ pour l'ES à 97,5 %, score pinball moyen, recommandation d'une méthode.
+Sur 2019, fenêtre glissante de 500 jours : exceptions de la VaR à 99 %, test de Kupiec, statistique $`Z_2`$ pour l'ES à 97,5 %, score pinball moyen, recommandation d'une méthode.
 
 ### Étape 4 — Agréger
 Agréger les blocs à un an avec une copule gaussienne puis une copule de Student à 4 degrés de liberté ; calculer l'ES à 99 % du total et le bénéfice de diversification pour chaque copule.
@@ -66,11 +66,11 @@ Décomposer le risque de la poche européenne entre **risque actions** et **risq
 |---|---|
 | ES 99 % isolées (MASI / Europe / Obligations) | 57,4 / 47,1 / 186,6 MDH (somme 291 MDH) |
 | VaR 99 % à un jour, poche actions (3 méthodes) | 5,80 à 6,17 MDH ; IC bootstrap [5,16 ; 7,00] |
-| Backtesting 2019 | 4 exceptions sur 242 jours pour chaque méthode (Kupiec $p=0{,}35$) ; aucune ES rejetée ; meilleur score pinball : POT |
+| Backtesting 2019 | 4 exceptions sur 242 jours pour chaque méthode (Kupiec $`p=0{,}35`$) ; aucune ES rejetée ; meilleur score pinball : POT |
 | **ES 99 % du total** | **220,1 MDH** (gaussienne) · **235,4 MDH** (Student, retenu) |
 | Bénéfice de diversification | 71,3 MDH (gaussienne) · 55,6 MDH, soit 19 % (Student) |
 | Allocation d'Euler (Student) | Obligations 169,5 MDH (72 %) · MASI 37,4 · Europe 28,5 |
-| Question spécifique | 96 % risque actions, 4 % change ; corrélation CAC–EUR/MAD $-0{,}112$ ($p=0{,}012$) : le change **amortit** légèrement les pertes, sans être une couverture |
+| Question spécifique | 96 % risque actions, 4 % change ; corrélation CAC–EUR/MAD $`-0{,}112`$ ($`p=0{,}012`$) : le change **amortit** légèrement les pertes, sans être une couverture |
 
 ## Organisation du dépôt
 
@@ -90,7 +90,7 @@ latex/
 1. Placer `returns_daily.csv` et `returns_weekly.csv` dans le répertoire de travail de R.
 2. Exécuter les scripts dans l'ordre : `Mesuer.R`, `Estimer.R`, `BootstrappingInterval.R`, `Agreger.R`, `Effet_de_change.R`.
 3. Packages : base R et `MASS` (ajustement de la loi de Student).
-4. Graines : 777 (bootstrap et copules, $10^6$ scénarios).
+4. Graines : 777 (bootstrap et copules, $`10^6`$ scénarios).
 
 ## Références
 
