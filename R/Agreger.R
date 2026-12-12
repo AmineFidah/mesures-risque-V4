@@ -2,14 +2,14 @@ nu <- 4
 set.seed(777)
 #Daily returns
 
-rets <- read.csv("returns_daily.csv")
+rets <- read.csv("Data/returns_daily.csv")
 rets$Date <- as.Date(rets$Date)     
 str(rets)
 
 
 est <- tail(rets[rets$Date <= as.Date("2018-12-31"), ],500)
 # ---- 1. Kendall's tau MASI / Europe on weekly returns ----
-wk <- read.csv("returns_weekly.csv")
+wk <- read.csv("Data/returns_weekly.csv")
 wk$Date <- as.Date(wk$Date)
 wk <- wk[wk$Date >= min(est$Date) & wk$Date <= as.Date("2018-12-31"), ]   
 y1 <- wk$MASI
@@ -53,7 +53,7 @@ U <- pnorm(Z)
 set.seed(777)
 
 # ---- 1. Kendall's tau MASI / Europe on weekly returns ----
-wk <- read.csv("returns_weekly.csv")
+wk <- read.csv("Data/returns_weekly.csv")
 wk$Date <- as.Date(wk$Date)
 wk <- wk[wk$Date >= min(est$Date) & wk$Date <= as.Date("2018-12-31"), ]   # same window as Étape 1
 

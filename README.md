@@ -2,7 +2,7 @@
 
 **INSEA — 2e année Actuariat et Finance · Cours de M. Mohammed Mraoua · 2026–2027**
 
-Amine Fidah · Samir Lhawa
+Amine Fidah · Samir Lhawa · Mouad Mechdali · Taha Rachidi El Bachir
 
 ---
 
@@ -75,22 +75,35 @@ Décomposer le risque de la poche européenne entre **risque actions** et **risq
 ## Organisation du dépôt
 
 ```
+Align.py                    Alignement des séries et calcul des rendements (Python)
+Data/                       Cours MASI, CAC 40, EUR/MAD (Investing.com) et rendements alignés
 R/
   Mesuer.R                  Étape 1 — VaR et ES à un an par bloc
   Estimer.R                 Étape 2 — empirique, normale, POT
   BootstrappingInterval.R   Étape 2 — intervalle de confiance bootstrap
   Agreger.R                 Étapes 4 et 5 — copules, diversification, allocation
-  Effet_de_change.R         Question spécifique — décomposition actions / change
-latex/
-  ...                       Résumés théoriques et démonstrations (allocation d'Euler, effet de change)
+  Effet de change.R         Question spécifique — décomposition actions / change
+Docs/
+  rapport_V4_Caisse_Amane.pdf      Rapport complet : théorie, résultats et graphiques ; code R en annexe
+  projet_V4_Caisse_Amane-8.pdf     Rapport complet, version avec le code et ses sorties dans le texte
+  presentation_V4_Amane_42.pdf     Présentation au comité des risques
+  euler_vs_proportionnelle.pdf     Démonstration : allocation d'Euler et allocation proportionnelle
+  bonus_agreger_change.pdf         Démonstration : agrégation et effet de change
+Latex/
+  projet_V4_overleaf.zip    Sources LaTeX
+  couverture_rapport.tex    Page de couverture de projet_V4_Caisse_Amane-8.pdf
+  rapport/                  Sources LaTeX de rapport_V4_Caisse_Amane.pdf (tex et figures)
 ```
+
+Le code du backtesting (étape 3) figure dans l'annexe A.4 de `rapport_V4_Caisse_Amane.pdf`.
 
 ## Reproduire les résultats
 
-1. Placer `returns_daily.csv` et `returns_weekly.csv` dans le répertoire de travail de R.
-2. Exécuter les scripts dans l'ordre : `Mesuer.R`, `Estimer.R`, `BootstrappingInterval.R`, `Agreger.R`, `Effet_de_change.R`.
-3. Packages : base R et `MASS` (ajustement de la loi de Student).
-4. Graines : 777 (bootstrap et copules, $`10^6`$ scénarios).
+1. Ouvrir R à la racine du dépôt (les scripts lisent `Data/returns_daily.csv` et `Data/returns_weekly.csv`).
+2. Exécuter les scripts dans l'ordre, dans la même session R (chacun réutilise des objets créés par les précédents) : `R/Mesuer.R`, `R/Estimer.R`, `R/BootstrappingInterval.R`, `R/Agreger.R`, `R/Effet de change.R`.
+3. Étape 3 : exécuter le code de l'annexe A.4 de `rapport_V4_Caisse_Amane.pdf`.
+4. Packages : base R et `MASS` (ajustement de la loi de Student).
+5. Graines : 777 (bootstrap et copules, $`10^6`$ scénarios) ; 42 (Monte Carlo du backtesting de l'ES, étape 3).
 
 ## Références
 

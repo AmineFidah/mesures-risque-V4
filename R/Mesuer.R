@@ -1,4 +1,4 @@
-rets <- read.csv("returns_daily.csv")
+rets <- read.csv("Data/returns_daily.csv")
 rets$Date <- as.Date(rets$Date)     
 str(rets)
 

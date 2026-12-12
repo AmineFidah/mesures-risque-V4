@@ -1,0 +1,1519 @@
+% =====================================================================
+% Projet Mesures de risque — Variante V4, Caisse de retraite Amane
+% Rapport complet : théorie, résultats et graphiques dans le corps du
+% texte ; code R et Python regroupés en annexes.
+% Compilation : pdflatex rapport_V4_Caisse_Amane.tex (deux passes)
+% Figures attendues dans le dossier figures/
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+% --- Langue : babel français si disponible, sinon libellés manuels ---
+\IfFileExists{french.ldf}{%
+  \usepackage[french]{babel}%
+}{%
+  \renewcommand{\contentsname}{Table des matières}%
+  \renewcommand{\figurename}{Figure}%
+  \renewcommand{\tablename}{Tableau}%
+  \renewcommand{\refname}{Références}%
+  \renewcommand{\appendixname}{Annexe}%
+}
+
+\definecolor{bleunuit}{HTML}{1B2A4A}
+\definecolor{sarcelle}{HTML}{1F7A8C}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 2pt minus 1pt}
+\setlist{itemsep=2pt,topsep=3pt}
+
+% --- Théorèmes ---
+\theoremstyle{plain}
+\newtheorem{theoreme}{Théorème}[section]
+\newtheorem{proposition}[theoreme]{Proposition}
+\newtheorem{corollaire}[theoreme]{Corollaire}
+\theoremstyle{definition}
+\newtheorem{definition}[theoreme]{Définition}
+\newtheorem{algorithme}[theoreme]{Algorithme}
+\renewcommand{\proofname}{Démonstration}
+
+% --- Code ---
+\lstset{basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{green!40!black}\itshape,
+  stringstyle=\color{red!60!black},
+  breaklines=true,frame=single,framerule=0.3pt,rulecolor=\color{gray!50},
+  backgroundcolor=\color{gray!6},columns=fullflexible,keepspaces=true,
+  showstringspaces=false,upquote=true,aboveskip=6pt,belowskip=6pt,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {ê}{{\^e}}1
+           {É}{{\'E}}1 {ô}{{\^o}}1 {î}{{\^i}}1 {û}{{\^u}}1 {ù}{{\`u}}1
+           {À}{{\`A}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+           {—}{{---}}1 {’}{{'}}1}
+
+\newcommand{\VaR}{\mathrm{VaR}}
+\newcommand{\ES}{\mathrm{ES}}
+\newcommand{\code}[1]{\hfill{\small\emph{Code : annexe~\ref{#1}.}}}
+
+\hypersetup{
+  pdftitle={Mesures de risque — V4 Caisse de retraite Amane — Rapport complet},
+  pdfauthor={Amine Fidah, Samir Lhawa, Mouad Mechdali, Taha Rachidi El Bachir},
+  pdflang={fr}}
+
+\begin{document}
+
+% =====================================================================
+% Page de couverture
+% =====================================================================
+\begin{titlepage}
+\begin{center}
+{\color{sarcelle}\large\scshape Institut National de Statistique et d'Économie Appliquée}\\[4pt]
+{\small INSEA --- 2\textsuperscript{e} année, Actuariat et Finance}
+
+\vspace{1.2cm}
+{\color{bleunuit}\rule{\linewidth}{1.2pt}}
+\vspace{0.9cm}
+
+{\color{bleunuit}\fontsize{30}{36}\selectfont\bfseries Mesures de risque}\\[10pt]
+{\color{sarcelle}\Large Du modèle au capital}\\[22pt]
+{\large Rapport complet --- Projet de groupe, variante V4}\\[6pt]
+{\large Caisse de retraite Amane}\\[16pt]
+{\normalsize Étapes 1 à 5 et question spécifique \quad·\quad Backtesting : 2019}
+
+\vspace{0.9cm}
+{\color{bleunuit}\rule{\linewidth}{1.2pt}}
+
+\vfill
+{\color{bleunuit}\large\bfseries Auteurs}\\[10pt]
+{\large Amine Fidah}\\[4pt]
+{\large Samir Lhawa}\\[4pt]
+{\large Mouad Mechdali}\\[4pt]
+{\large Taha Rachidi El Bachir}
+
+\vspace{1.4cm}
+{\color{bleunuit}\large\bfseries Encadrant}\\[10pt]
+{\large M. Mohammed Mraoua}
+
+\vfill
+{\small Code, données et présentation : \texttt{github.com/AmineFidah/mesures-risque-V4}}\\[14pt]
+{\normalsize Année universitaire 2026--2027}
+\end{center}
+\end{titlepage}
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Cas étudié, données et conventions}
+% =====================================================================
+
+\paragraph{Objet.} Le groupe joue le rôle de l'équipe risques d'une institution financière fictive, la Caisse de retraite Amane, et doit présenter au comité des risques le capital nécessaire à un an, la fiabilité de ce chiffre, l'effet de la diversification et la répartition du capital entre les activités. Les données de marché sont réelles. Montants en MDH, perte comptée positivement.
+
+\begin{table}[H]
+\centering
+\caption{Portefeuille de la Caisse de retraite Amane (1~200 MDH).}
+\begin{tabular}{lrl}
+\toprule
+Bloc & Exposition & Modèle de perte à un an \\
+\midrule
+1. Actions MASI & 300 MDH & $L_1=V_1(1-e^{r})$, $r$ normal de moyenne 6\,\% \\
+2. Actions zone euro (CAC 40) & 200 MDH & $L_2=V_2\big(1-e^{r_C+r_F}\big)$, $(r_C,r_F)$ binormal \\
+3. Obligations longues & 700 MDH & $L_3=V_3\,D\,\Delta y$, $D=10$, $\Delta y\sim\mathcal N(0,1\%^2)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Données.} Cours de clôture quotidiens du MASI, du CAC 40 et de l'EUR/MAD (Investing.com, 2014--2019), alignés par jointure interne sur les dates communes aux trois séries (1~466 dates). On en tire les rendements logarithmiques journaliers $r_t=\ln(P_t/P_{t-1})$ et hebdomadaires (dernier cours de chaque semaine). Le CAC 40 converti en dirhams vérifie $r^{C,\mathrm{MAD}}_t=r^C_t+r^F_t$.
+
+\paragraph{Fenêtre d'estimation.} Le groupe travaille sur le backtest 2019 : tous les paramètres sont estimés sur les \textbf{500 dernières séances jusqu'au 31/12/2018} (du 15/12/2016 au 31/12/2018, soit 107 semaines), sans aucune donnée de 2019. L'année 2019 (242 séances) sert uniquement au backtesting de l'étape~3.
+
+\paragraph{Dépendance.} Tau de Kendall estimé sur rendements hebdomadaires entre les deux poches actions ; tau imposé à 0,2 entre actions et obligations ; corrélation de copule $\rho=\sin(\pi\tau/2)$.
+
+\paragraph{Organisation du document.} Chaque section présente le cadre théorique, les résultats et les graphiques. Le code R qui les produit est regroupé en annexe~\ref{annexe-R}, dans l'ordre des sections ; le script Python d'alignement des données figure en annexe~\ref{annexe-python}. Les simulations utilisent des graines fixées : 777 pour le bootstrap et les copules, 42 pour le Monte Carlo de l'étape~3.
+
+% =====================================================================
+\section{Étape 1 --- Mesurer (horizon un an)}
+% =====================================================================
+
+Niveaux : $\VaR_{99,5\%}$ et $\ES_{99\%}$. Volatilité annuelle $\sigma=\hat\sigma_d\sqrt{250}$ (règle de la racine du temps). \code{code-etape1}
+
+\subsection{Bloc 1 --- Actions MASI}
+
+La perte vaut $L_1=V_1(1-X)$ avec $X=e^{r}$, $r\sim\mathcal N(\mu,\sigma^2)$, $\mu=6\%$ et $\sigma=\hat\sigma_d\sqrt{250}$. Comme $L_1$ est \textbf{décroissante} en $X$, les mauvais scénarios sont la queue \textbf{basse} de la lognormale :
+\[\VaR_\alpha(L_1)=V_1\big(1-q_X(1-\alpha)\big)=V_1\big(1-e^{\mu-\sigma z_\alpha}\big).\]
+Pour l'ES, on découpe $\mathbb E[X]=\mathbb E[X\mathbf 1_{X\le q}]+\mathbb E[X\mathbf 1_{X>q}]$ avec $q=q_X(1-\alpha)$, et on utilise la formule du cours pour la lognormale au niveau complémentaire $\beta=1-\alpha$ :
+\[\ES_\alpha(L_1)=V_1\left(1-\frac{\mathbb E[X]-\alpha\,\ES_{1-\alpha}(X)}{1-\alpha}\right),
+\qquad \ES_\beta(X)=e^{\mu+\sigma^2/2}\,\frac{\Phi\big(\sigma-\Phi^{-1}(\beta)\big)}{1-\beta}.\]
+L'ES n'est pas linéaire pour un coefficient négatif : $\ES(V(1-X))\neq V(1-\ES(X))$.
+
+Volatilité annuelle estimée du MASI : $\sigma_1=10{,}24\%$.
+
+\subsection{Bloc 3 --- Obligations longues}
+
+$L_3=V_3\,D\,\Delta y$ avec $\Delta y\sim\mathcal N(0,1\%^2)$, donc $L_3\sim\mathcal N(0,70^2)$ et
+\[\VaR_\alpha=70\,z_\alpha,\qquad \ES_\alpha=70\,\frac{\varphi(z_\alpha)}{1-\alpha}.\]
+
+\subsection{Bloc 2 --- Actions zone euro (CAC 40 en MAD)}
+
+$L_2=200\big(1-(1+R_C)(1+R_F)\big)=200\big(1-e^{r_C+r_F}\big)$. On suppose $(r_C,r_F)$ \textbf{conjointement normal} (règle commune pour les actions, étendue au change avec une dérive nulle) :
+\[r_2=r_C+r_F\sim\mathcal N(\mu_2,\sigma_2^2),\qquad \mu_2=\mu_C+\mu_F,\qquad
+\sigma_2^2=\sigma_C^2+\sigma_F^2+2\rho\,\sigma_C\sigma_F .\]
+Le bloc a alors la même structure que le MASI. Estimations : $\sigma_C=12{,}28\%$, $\sigma_F=3{,}22\%$, $\rho_{CF}=-0{,}112$ (p-valeur 0,012), d'où $\sigma_2=12{,}34\%$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{fig_qq_eurmad.png}
+\caption{QQ-plot normal des rendements journaliers de l'EUR/MAD (500 séances au 31/12/2018).}
+\label{fig:qq-eurmad}
+\end{figure}
+
+\subsection{Synthèse de l'étape 1}
+
+\begin{table}[H]
+\centering
+\caption{VaR 99,5\,\% et ES 99\,\% à un an par bloc (MDH).}
+\begin{tabular}{lrrrr}
+\toprule
+Bloc & Exposition & $\VaR_{99,5\%}$ & $\ES_{99\%}$ & $\ES/\VaR$ \\
+\midrule
+MASI & 300 & 55,29 & 57,40 & 1,038 \\
+Europe (CAC en MAD) & 200 & 45,47 & 47,05 & 1,035 \\
+Obligations & 700 & 180,31 & 186,57 & 1,035 \\
+\midrule
+Somme & 1~200 & 281,07 & 291,02 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sous normalité, $\ES_{99\%}/\VaR_{99,5\%}=\varphi(z_{0,99})/(0{,}01\,z_{0,995})\approx1{,}035$ : les deux mesures sont quasi équivalentes. Les trois blocs sont normaux ou quasi normaux, d'où des rapports tous proches de 1,035.
+
+% =====================================================================
+\section{Étape 2 --- Estimer (horizon un jour)}
+% =====================================================================
+
+Bloc de marché = poche actions. Perte journalière :
+\[L_t=300\big(1-e^{r^M_t}\big)+200\big(1-e^{r^{C,\mathrm{MAD}}_t}\big),\qquad n=500.\]
+Niveaux : $\VaR_{99\%}$ et $\ES_{97,5\%}$. Sur la fenêtre d'estimation, la perte journalière a une moyenne de $-0{,}040$ MDH, un écart-type de 2,585 MDH, une asymétrie de $-0{,}333$ et un excès de kurtosis de 1,592. \code{code-etape2}
+
+\subsection{Méthode 1 --- Estimateur empirique}
+
+\[\widehat{\VaR}_\alpha=L_{(\lceil n\alpha\rceil)},\qquad
+\widehat{\ES}_\alpha=\frac{1}{n(1-\alpha)}\Big[\sum_{i=k+1}^{n}L_{(i)}+(k-n\alpha)L_{(k)}\Big],\quad k=\lceil n\alpha\rceil .\]
+La pondération de bord sert quand $n\alpha$ n'est pas entier ($500\times0{,}975=487{,}5$).
+
+\subsection{Méthode 2 --- Loi normale ajustée (EMV)}
+
+\[\hat\mu=\bar L,\qquad \hat\sigma^2=\frac1n\sum_t(L_t-\bar L)^2,\qquad
+\widehat{\VaR}_\alpha=\hat\mu+z_\alpha\hat\sigma,\qquad
+\widehat{\ES}_\alpha=\hat\mu+\hat\sigma\frac{\varphi(z_\alpha)}{1-\alpha}.\]
+Estimations : $\hat\mu=-0{,}040$ MDH, $\hat\sigma=2{,}582$ MDH.
+
+\textbf{Adéquation.} Le degré de liberté d'une loi de Student est estimé par EMV (sur $100\,L_t$ pour aider la convergence) : $\hat\nu\approx5{,}7$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_qqplots_perte.png}
+\caption{QQ-plots normal et Student ($\hat\nu\approx5{,}7$) de la perte journalière du bloc de marché.}
+\end{figure}
+
+La queue des pertes est plus épaisse qu'une normale calée sur le cœur de la distribution, et proche d'une Student. La normale EMV donne pourtant une VaR proche de l'empirique, car son $\hat\sigma$ est gonflé par les gains extrêmes (asymétrie négative).
+
+\subsection{Méthode 3 --- Valeurs extrêmes (POT)}
+
+Théorème de Pickands--Balkema--de Haan : au-delà d'un seuil $u$ élevé, les excès suivent une loi de Pareto généralisée $G_{\xi,\beta}(y)=1-(1+\xi y/\beta)^{-1/\xi}$. Avec $N_u$ dépassements :
+\[\widehat{\VaR}_\alpha=u+\frac{\hat\beta}{\hat\xi}\Big[\Big(\frac{n}{N_u}(1-\alpha)\Big)^{-\hat\xi}-1\Big],\qquad
+\widehat{\ES}_\alpha=\frac{\widehat{\VaR}_\alpha}{1-\hat\xi}+\frac{\hat\beta-\hat\xi u}{1-\hat\xi}.\]
+
+\textbf{Choix du seuil : fonction d'excès moyen} $e(v)=\mathbb E[L-v\mid L>v]$, linéaire au-delà du seuil sous le modèle GPD. Le seuil retenu est le quantile 90\,\%, $u\approx3{,}15$ MDH ($N_u=50$ excès). Les paramètres sont estimés par maximum de vraisemblance : $\hat\xi=-0{,}340$, $\hat\beta=1{,}891$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{fig_exces_moyen.png}
+\caption{Fonction d'excès moyen de la perte journalière ; en pointillés, le seuil retenu $u\approx3{,}15$ MDH (quantile 90\,\%).}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Stabilité de l'estimation POT selon le seuil.}
+\begin{tabular}{lrrrrrr}
+\toprule
+Seuil (quantile) & $u$ & $N_u$ & $\hat\xi$ & $\hat\beta$ & $\VaR_{99\%}$ & $\ES_{97,5\%}$ \\
+\midrule
+85\,\% & 2,285 & 75 & $-0{,}358$ & 2,251 & 6,189 & 6,136 \\
+88\,\% & 2,741 & 60 & $-0{,}368$ & 2,122 & 6,198 & 6,142 \\
+\textbf{90\,\%} & \textbf{3,148} & \textbf{50} & $\mathbf{-0{,}340}$ & \textbf{1,891} & \textbf{6,170} & \textbf{6,121} \\
+92\,\% & 3,569 & 40 & $-0{,}342$ & 1,750 & 6,174 & 6,125 \\
+95\,\% & 4,372 & 25 & $-0{,}260$ & 1,324 & 6,113 & 6,089 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Intervalle de confiance bootstrap (estimateur empirique)}
+
+On tire $B=10\,000$ rééchantillons \textbf{de taille $n=500$} avec remise, on recalcule les estimateurs, et l'intervalle est formé des quantiles 2,5\,\% et 97,5\,\% des $B$ valeurs.
+
+\begin{table}[H]
+\centering
+\caption{Intervalles de confiance bootstrap à 95\,\% (MDH).}
+\begin{tabular}{lrrrr}
+\toprule
+ & Estimation & Borne inférieure & Borne supérieure & Écart-type \\
+\midrule
+$\VaR_{99\%}$ & 5,799 & 5,160 & 6,996 & 0,544 \\
+$\ES_{97,5\%}$ & 6,091 & 5,386 & 6,749 & 0,351 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_bootstrap.png}
+\caption{Distributions bootstrap ($B=10\,000$) des estimateurs empiriques de la VaR 99\,\% et de l'ES 97,5\,\% ; en pointillés, les bornes de l'intervalle à 95\,\%.}
+\end{figure}
+
+L'histogramme de la VaR est en « peigne » : un quantile rééchantillonné ne prend que les valeurs observées voisines de $L_{(495)}$. Le bootstrap naïf est peu fiable pour les quantiles extrêmes.
+
+\subsection{Synthèse de l'étape 2}
+
+\begin{table}[H]
+\centering
+\caption{VaR 99\,\% et ES 97,5\,\% à un jour de la poche actions (MDH).}
+\begin{tabular}{lrrr}
+\toprule
+Méthode & $\VaR_{99\%}$ & $\ES_{97,5\%}$ & $\ES/\VaR$ \\
+\midrule
+Empirique & 5,799 & 6,091 & 1,050 \\
+Normale ajustée (EMV) & 5,966 & 5,996 & 1,005 \\
+POT ($u$ = quantile 90\,\%) & 6,170 & 6,121 & 0,992 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Passage journalier → annuel.} $\sigma_{an}=\hat\sigma_d\sqrt{250}$ suppose des rendements i.i.d. L'autocorrélation du MASI, le regroupement de volatilité et les queues épaisses en limitent la validité.
+
+\begin{table}[H]
+\centering
+\caption{Diagnostics de la règle de la racine du temps (fenêtre d'estimation).}
+\begin{tabular}{lrrrr}
+\toprule
+ & MASI & CAC & EUR/MAD & CAC en MAD \\
+\midrule
+Volatilité annuelle & 0,1024 & 0,1228 & 0,0322 & 0,1234 \\
+Autocorrélation d'ordre 1, $\rho_1$ & 0,187 & 0,040 & $-0{,}120$ & 0,046 \\
+p-valeur Ljung--Box sur $r_t^2$ (10 retards) & $8{,}9\times10^{-55}$ & 0,0019 & 0,567 & 0,0095 \\
+Ratio de variance à 20 jours & 1,254 & 0,881 & 0,783 & 0,900 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pour le MASI, $\rho_1=0{,}19$ et un ratio de variance de 1,25 indiquent que $\sqrt{250}$ sous-estime la volatilité annuelle ; le test de Ljung--Box sur les carrés confirme un fort regroupement de volatilité.
+
+% =====================================================================
+\section{Étape 3 --- Tester (backtesting 2019)}
+% =====================================================================
+
+On vérifie si les prévisions de risque journalières de la poche actions auraient été crédibles face aux pertes réellement observées en 2019. La perte est celle de l'étape~2, calculée sur toute la série :
+\[L_t=300\big(1-e^{r^M_t}\big)+200\big(1-e^{r^C_t+r^F_t}\big).\]
+\textbf{Fenêtre glissante.} Pour chaque séance $t$ de 2019 ($T=242$), les trois méthodes de l'étape~2 (empirique, normale EMV, POT) sont réestimées sur les 500 pertes précédentes $D_t=(L_{t-500},\dots,L_{t-1})$. La perte $L_t$ n'est révélée qu'après la prévision, ce qui évite le biais d'anticipation. \code{code-etape3}
+
+\subsection{Exceptions de la VaR 99\,\% et test de Kupiec}
+
+Une exception est $I_t=\mathbf 1\{L_t>\widehat{\VaR}_{0,99,t}\}$. Sous une prévision bien calibrée, $P(I_t=1\mid\mathcal F_{t-1})=1\%$, soit $242\times0{,}01=2{,}42$ exceptions attendues. Avec $x=\sum_tI_t$ et $\hat p=x/T$, le test de Kupiec (couverture non conditionnelle) compare $H_0:p=1\%$ à $H_1:p\neq1\%$ :
+\[\mathrm{LR}_{uc}=2\Big[x\log\frac{\hat p}{p_0}+(T-x)\log\frac{1-\hat p}{1-p_0}\Big]\xrightarrow[H_0]{}\chi^2_1 .\]
+
+Pour la méthode POT, on reprend l'estimateur de l'étape~2 sur chaque fenêtre : seuil $u$ au 450\textsuperscript{e} rang sur 500 (quantile 90\,\%), excès ajustés à une GPD par maximum de vraisemblance, puis
+\[\widehat{\VaR}^{POT}_\alpha=u+\frac{\hat\beta}{\hat\xi}\Big[\Big(\frac{n(1-\alpha)}{N_u}\Big)^{-\hat\xi}-1\Big],\qquad
+\widehat{\ES}^{POT}_\alpha=\frac{\widehat{\VaR}^{POT}_\alpha+\hat\beta-\hat\xi u}{1-\hat\xi}.\]
+
+\begin{table}[H]
+\centering
+\caption{Exceptions de la VaR 99\,\% en 2019 et test de Kupiec ($T=242$).}
+\begin{tabular}{lrrrr}
+\toprule
+Méthode & Exceptions & Fréquence & $\mathrm{LR}_{uc}$ & p-valeur \\
+\midrule
+Empirique & 4 & 1,65\,\% & 0,871 & 0,351 \\
+Normale & 4 & 1,65\,\% & 0,871 & 0,351 \\
+POT & 4 & 1,65\,\% & 0,871 & 0,351 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les trois méthodes dépassent les mêmes quatre jours (3 janvier, 22 mars, 2 août et 2 octobre 2019) ; la p-valeur de 0,35 ne permet pas de rejeter la couverture correcte à 5\,\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_backtest_pot.png}
+\caption{Pertes journalières de 2019 et VaR 99\,\% prévue par la méthode POT sur fenêtre glissante ; points : exceptions.}
+\end{figure}
+
+\subsection{Backtesting de l'ES 97,5\,\% : statistique $Z_2$}
+
+Sous calibration correcte, $\mathbb E\big[L_t\mathbf 1\{L_t>q_t\}\mid\mathcal F_{t-1}\big]=(1-\alpha)e_t$, d'où la statistique d'Acerbi--Székely
+\[Z_2=\frac1T\sum_{t=1}^{T}\frac{L_t\,\mathbf 1\{L_t>\widehat{\VaR}_{0,975,t}\}}{(1-\alpha)\,\widehat{\ES}_{0,975,t}}-1,\qquad \mathbb E_{H_0}[Z_2]=0.\]
+L'indicatrice utilise la VaR à 97,5\,\% (même niveau que l'ES), et non la VaR 99\,\% de Kupiec.
+
+\textbf{p-valeur par Monte Carlo.} $Z_2$ n'a pas de loi standard sous $H_0$. Pour chaque méthode, on simule $B=1\,000$ trajectoires de $500+242=742$ pertes sous une loi génératrice calibrée sur les 500 pertes d'avant 2019 (normale, empirique, ou corps empirique et queue GPD), on réestime la méthode sur chacune des 242 fenêtres simulées, puis on calcule $Z_2^{(b)}$. La p-valeur unilatérale est
+\[\hat p_{MC}=\frac{1+\sum_b\mathbf 1\{Z_2^{(b)}\ge Z_2^{obs}\}}{B+1}.\]
+
+\begin{table}[H]
+\centering
+\caption{Backtesting de l'ES 97,5\,\% en 2019.}
+\begin{tabular}{lrrrr}
+\toprule
+Méthode & Exceptions à 97,5\,\% & $Z_2$ observé & p-valeur MC & Seuil critique à 5\,\% \\
+\midrule
+Empirique & 8 & 0,355 & 0,198 & 0,656 \\
+Normale & 8 & 0,520 & 0,104 & 0,661 \\
+POT & 7 & 0,224 & 0,278 & 0,694 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Aucune valeur observée ne dépasse le seuil critique à 5\,\% : l'ES n'est rejetée pour aucune méthode. Les trois p-valeurs sont calculées sous des lois génératrices différentes ; leur ordre ne classe donc pas les modèles.
+
+\subsection{Score pinball}
+
+\[S_\alpha(q,\ell)=\big(\mathbf 1_{\{\ell\le q\}}-\alpha\big)(q-\ell),\qquad \frac{d}{dq}\,\mathbb E[S_\alpha(q,L)]=F(q)-\alpha.\]
+Le vrai quantile minimise le score espéré (élicitabilité de la VaR) ; le meilleur modèle a le score moyen le plus faible.
+
+\begin{table}[H]
+\centering
+\caption{Score pinball moyen de la VaR 99\,\% en 2019 (à minimiser).}
+\begin{tabular}{lr}
+\toprule
+Méthode & Score moyen \\
+\midrule
+POT & 0,08767 \\
+Normale & 0,09016 \\
+Empirique & 0,09142 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Conclusion de l'étape 3.} Aucune méthode n'est rejetée par Kupiec ni par $Z_2$. POT obtient le meilleur score pinball (environ 3\,\% de mieux que la normale et 4\,\% de mieux que l'empirique), sans que l'écart soit démontré significatif. On retient POT pour le suivi du risque extrême, avec la normale et l'empirique comme points de comparaison. Limites : 242 jours de test seulement, générateurs Monte Carlo i.i.d. (pas de regroupement de volatilité), sensibilité de POT au seuil, et une année 2019 calme.
+
+% =====================================================================
+\section{Étape 4 --- Agréger}
+% =====================================================================
+
+\subsection{Cadre théorique : copules et agrégation}
+
+Les résultats ci-dessous sont repris de \cite{QRM} (chapitres 2, 7 et 8) et de \cite{RM} (chapitre 8). Ils fondent la démarche de l'étape 4 et de l'étape 5. \code{code-etape4}
+
+\begin{definition}[Copule {\cite[Déf.~7.1, p.~221]{QRM}}]
+Une copule de dimension $d$ est une fonction de répartition sur $[0,1]^d$ dont les lois marginales sont uniformes sur $[0,1]$.
+\end{definition}
+
+\begin{theoreme}[Sklar, 1959 {\cite[Th.~7.3, p.~222]{QRM}} ; {\cite[éq.~(8.2), p.~184]{RM}}]
+Soit $F$ une fonction de répartition jointe de marges $F_1,\dots,F_d$. Il existe une copule $C:[0,1]^d\to[0,1]$ telle que, pour tous $x_1,\dots,x_d\in\overline{\mathbb R}=[-\infty,\infty]$,
+\[
+F(x_1,\dots,x_d)=C\big(F_1(x_1),\dots,F_d(x_d)\big).
+\]
+Si les marges sont continues, $C$ est unique ; sinon $C$ est déterminée de manière unique sur $\operatorname{Ran}F_1\times\dots\times\operatorname{Ran}F_d$, où $\operatorname{Ran}F_i=F_i(\overline{\mathbb R})$. Réciproquement, si $C$ est une copule et $F_1,\dots,F_d$ des fonctions de répartition univariées, la fonction $F$ définie ci-dessus est une fonction de répartition jointe de marges $F_1,\dots,F_d$.
+\end{theoreme}
+
+Lorsque les marges sont continues, la copule est la loi de $(F_1(X_1),\dots,F_d(X_d))$ et $C(u)=F\big(F_1^{\leftarrow}(u_1),\dots,F_d^{\leftarrow}(u_d)\big)$ \cite[éq.~(8.1)]{RM}. C'est ce qui justifie la séparation « marges de l'étape 1 + copule » utilisée ici.
+
+\begin{proposition}[Invariance {\cite[Prop.~7.7, p.~224]{QRM}} ; {\cite[p.~184]{RM}}]
+Soit $(X_1,\dots,X_d)$ un vecteur aléatoire de marges continues et de copule $C$, et soient $T_1,\dots,T_d$ des fonctions strictement croissantes. Alors $(T_1(X_1),\dots,T_d(X_d))$ a aussi pour copule $C$.
+\end{proposition}
+
+\begin{definition}[Copules gaussienne et de Student {\cite[\S7.1.2]{QRM}} ; {\cite[\S8.3, p.~186]{RM}}]
+La copule gaussienne $C^{\mathrm{Ga}}_P$ est la copule d'un vecteur $\mathcal N_d(0,P)$, $P$ matrice de corrélation : $C^{\mathrm{Ga}}_P(u)=\Phi_P\big(\Phi^{-1}(u_1),\dots,\Phi^{-1}(u_d)\big)$. La copule de Student $C^{t}_{\nu,P}$ est la copule d'un vecteur $t_d(\nu,0,P)$ : $C^{t}_{\nu,P}(u)=t_{\nu,P}\big(t_\nu^{-1}(u_1),\dots,t_\nu^{-1}(u_d)\big)$. Un vecteur dont la copule est gaussienne (resp. de Student) mais dont les marges sont quelconques suit une loi \emph{méta-gaussienne} (resp. \emph{méta-$t$}) \cite[p.~186]{RM}.
+\end{definition}
+
+\begin{algorithme}[Simulation {\cite[Alg.~7.10--7.12, p.~229]{QRM}}]
+\emph{Copule gaussienne :} (1) générer $Z\sim\mathcal N_d(0,P)$ ; (2) renvoyer $U=(\Phi(Z_1),\dots,\Phi(Z_d))$.
+\emph{Copule de Student :} (1) générer $X\sim t_d(\nu,0,P)$ ; (2) renvoyer $U=(t_\nu(X_1),\dots,t_\nu(X_d))$, où $t_\nu$ est la fonction de répartition de la loi de Student univariée standard.
+\end{algorithme}
+
+En pratique, $Z=A\varepsilon$ avec $AA^\top=P$ (Cholesky) et $\varepsilon\sim\mathcal N_d(0,I_d)$, et $X=Z/\sqrt{W/\nu}$ avec $W\sim\chi^2_\nu$ indépendant de $Z$ : la loi $t_d$ est un mélange de variance de lois normales, avec \emph{un seul} $W$ pour toutes les composantes \cite[\S6.2]{QRM}.
+
+\begin{definition}[Tau de Kendall {\cite[Déf.~7.31, p.~244]{QRM}} ; {\cite[éq.~(8.13), p.~194]{RM}}]
+Pour deux variables $X_1,X_2$, $\rho_\tau(X_1,X_2)=\mathbb E\big[\operatorname{sign}\big((X_1-\tilde X_1)(X_2-\tilde X_2)\big)\big]$, où $(\tilde X_1,\tilde X_2)$ est une copie indépendante de $(X_1,X_2)$.
+\end{definition}
+
+Si $g,h$ sont croissantes, $\rho_\tau(g(Y_1),h(Y_2))=\rho_\tau(Y_1,Y_2)$ : le tau ne dépend que de la copule \cite[éq.~(8.14), p.~195]{RM}. Son estimateur empirique est la moyenne des signes sur toutes les paires d'observations \cite[éq.~(8.15), p.~195]{RM} :
+\[
+\hat\rho_\tau=\binom n2^{-1}\sum_{1\le i<j\le n}\operatorname{sign}\big\{(Y_{i,1}-Y_{j,1})(Y_{i,2}-Y_{j,2})\big\}.
+\]
+
+\begin{proposition}[Tau de Kendall des copules elliptiques {\cite[Prop.~7.43, p.~255]{QRM}} ; {\cite[Résultat~8.1, éq.~(8.27), p.~201]{RM}}]
+Soit $X\sim E_2(0,P,\psi)$, où $P$ est une matrice de corrélation d'élément hors diagonal $\rho$, et supposons $P(X=0)=0$. Alors
+\[
+\rho_\tau(X_1,X_2)=\frac{2}{\pi}\arcsin\rho .
+\]
+La relation vaut donc pour la copule gaussienne et pour la copule de Student, quel que soit $\nu$.
+\end{proposition}
+
+\paragraph{Calibrage par le tau \cite[\S8.7.3, p.~201--202]{RM}.} On estime $P$ par $\hat P_{jk}=\sin\big(\tfrac{\pi}{2}\hat\rho_{\tau,jk}\big)$. La matrice obtenue est symétrique à diagonale unitaire, mais pas nécessairement définie positive : si une valeur propre est négative, on la remplace par un petit $\varepsilon>0$ dans la décomposition spectrale, puis on renormalise la diagonale.
+
+\begin{definition}[Dépendance de queue {\cite[Déf.~7.36, p.~247]{QRM}} ; {\cite[éq.~(8.17), (8.22), p.~196--197]{RM}}]
+Soient $X_1,X_2$ de fonctions de répartition $F_1,F_2$. Le coefficient de dépendance de queue supérieure est
+\[
+\lambda_u=\lim_{q\to1^-}P\big(X_2>F_2^{\leftarrow}(q)\mid X_1>F_1^{\leftarrow}(q)\big),
+\]
+s'il existe dans $[0,1]$ ; $\lambda_l$ est défini de même avec $q\to0^+$ et les événements $\{X_i\le F_i^{\leftarrow}(q)\}$. Si $\lambda_u\in(0,1]$, il y a dépendance extrême dans la queue supérieure ; si $\lambda_u=0$, indépendance asymptotique.
+\end{definition}
+
+\begin{proposition}[Dépendance de queue des copules gaussienne et de Student {\cite[Ex.~7.39, éq.~(7.38), p.~250]{QRM}} ; {\cite[éq.~(8.21), p.~197]{RM}}]
+Pour la copule gaussienne de corrélation $\rho<1$, $\lambda_u=\lambda_l=0$. Pour la copule de Student $C^t_{\nu,\rho}$ avec $\rho>-1$,
+\[
+\lambda_u=\lambda_l=2\,t_{\nu+1}\!\left(-\sqrt{\frac{(\nu+1)(1-\rho)}{1+\rho}}\right),
+\]
+où $t_{\nu+1}$ est la fonction de répartition de la loi de Student à $\nu+1$ degrés de liberté. Pour $\rho$ fixé, $\lambda$ croît quand $\nu$ diminue ; $\lambda\to0$ quand $\nu\to\infty$.
+\end{proposition}
+
+\begin{definition}[Expected shortfall {\cite[Déf.~2.12, p.~69]{QRM}}]
+Pour une perte $L$ avec $\mathbb E|L|<\infty$, $\ES_\alpha(L)=\frac{1}{1-\alpha}\int_\alpha^1\VaR_u(L)\,du$.
+\end{definition}
+
+\begin{definition}[Sous-additivité {\cite[Axiome~2.20, p.~73]{QRM}} ; bénéfice de diversification {\cite[\S8.5.3, p.~320]{QRM}}]
+Une mesure de risque $\varrho$ est sous-additive si $\varrho(L_1+L_2)\le\varrho(L_1)+\varrho(L_2)$. L'ES l'est. Pour $L=\sum_iL_i$, le bénéfice de diversification est $\sum_{i=1}^d\varrho(L_i)-\varrho(L)\ge0$.
+\end{definition}
+
+\paragraph{Règles d'agrégation \cite[\S8.4, éq.~(8.46)--(8.48), p.~299--300]{QRM}.} À partir de capitaux $EC_1,\dots,EC_d$, la sommation simple donne $EC=\sum_iEC_i$ et la sommation ajustée par les corrélations
+\[
+EC=\Big(\sum_{i=1}^{d}\sum_{j=1}^{d}\rho_{ij}\,EC_i\,EC_j\Big)^{1/2}.
+\]
+La mesure ajustée de la moyenne est $\varrho^{\mathrm{mean}}(L)=\varrho(L)-\mathbb E(L)$, capital pour les pertes inattendues.
+
+\begin{proposition}[Justification de la règle par corrélation {\cite[Prop.~8.29, p.~301]{QRM}}]
+Soit $X\sim E_k(\mu,\Sigma,\psi)$ avec $\mathbb E(X)=\mu$, soit $\mathcal M=\{L=m+\lambda^\top X:\lambda\in\mathbb R^k,\ m\in\mathbb R\}$ l'espace des portefeuilles linéaires, et soit $\varrho$ une mesure de risque positivement homogène, invariante par translation et invariante en loi sur $\mathcal M$. Pour $L_1,\dots,L_d\in\mathcal M$, posons $EC_i=\varrho^{\mathrm{mean}}(L_i)$ et $EC=\varrho^{\mathrm{mean}}(L_1+\dots+L_d)$. Alors $EC,EC_1,\dots,EC_d$ satisfont la règle par corrélation, où les $\rho_{ij}$ sont les éléments de la matrice de corrélation $P=\wp(\tilde\Sigma)$ et $\tilde\Sigma$ est la matrice de dispersion du vecteur (elliptique) $(L_1,\dots,L_d)$.
+\end{proposition}
+
+Hors du cadre elliptique, la règle n'a pas de justification théorique et ne permet pas d'incorporer la dépendance de queue \cite[p.~301--302]{QRM}.
+
+\subsection{Tau de Kendall et matrice de corrélation}
+
+$\hat\tau_{12}$ est estimé sur les rendements \textbf{hebdomadaires} (MASI contre CAC en MAD, 107 semaines) ; $\tau_{13}=\tau_{23}=0{,}2$ est imposé. On obtient $\hat\tau_{12}=0{,}1187$ et
+\[
+R=\sin\Big(\frac{\pi\tau}{2}\Big)=
+\begin{pmatrix}
+1 & 0{,}185 & 0{,}309\\
+0{,}185 & 1 & 0{,}309\\
+0{,}309 & 0{,}309 & 1
+\end{pmatrix},
+\qquad \text{valeurs propres : } 1{,}539 ;\ 0{,}815 ;\ 0{,}646 .
+\]
+$R$ est symétrique et définie positive : aucune correction spectrale n'est nécessaire.
+
+\subsection{Simulation des copules et pertes annuelles}
+
+$Z=A\varepsilon$ avec $R=AA^\top$, puis $U_i=\Phi(Z_i)$ pour la copule gaussienne et $U_i=t_\nu\big(Z_i/\sqrt{W/\nu}\big)$, $W\sim\chi^2_\nu$, \textbf{un seul $W$ par scénario}, pour la copule de Student ($\nu=4$), sur $10^6$ scénarios. Les pertes sont obtenues par transformation inverse avec les marges de l'étape~1 (la bascule $1-U$ fait correspondre un $U$ élevé à une forte perte pour les actions) :
+\[L_1=V_1\big(1-e^{\mu+\sigma_1\Phi^{-1}(1-U_1)}\big),\quad
+L_2=V_2\big(1-e^{\mu_2+\sigma_2\Phi^{-1}(1-U_2)}\big),\quad
+L_3=70\,\Phi^{-1}(U_3).\]
+
+\subsection{ES du total, dépendance de queue et bénéfice de diversification}
+
+\[DB=\sum_i\ES(L_i)-\ES(S),\qquad DB_\%=1-\frac{\ES(S)}{\sum_i\ES(L_i)}.\]
+
+\begin{table}[H]
+\centering
+\caption{ES 99\,\% simulé par bloc et du total, et bénéfice de diversification (MDH).}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Copule & MASI & Europe & Obligations & $\sum_i\ES(L_i)$ & $\ES(S)$ & $DB$ & $DB_\%$ \\
+\midrule
+Gaussienne & 57,38 & 47,09 & 186,96 & 291,44 & 220,12 & 71,32 & 24,5\,\% \\
+Student ($\nu=4$) & 57,47 & 47,02 & 186,43 & 290,92 & 235,37 & 55,55 & 19,1\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Coefficients de dépendance de queue $\lambda$ sous la copule de Student ($\nu=4$) ; $\lambda=0$ sous la copule gaussienne.}
+\begin{tabular}{lrrr}
+\toprule
+ & MASI & Europe & Obligations \\
+\midrule
+MASI & 1 & 0,123 & 0,165 \\
+Europe & 0,123 & 1 & 0,165 \\
+Obligations & 0,165 & 0,165 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{fig_queue_copules.png}
+\caption{Queue de la perte annuelle totale simulée au-delà du quantile 95\,\% gaussien ; en pointillés, l'ES 99\,\% de chaque copule.}
+\end{figure}
+
+À marges et tau identiques, la copule de Student relève l'ES du total de 15 MDH (+7\,\%) par rapport à la copule gaussienne : l'écart vient uniquement de la dépendance de queue, c'est-à-dire des pertes extrêmes simultanées. Le capital retenu est celui de la copule de Student, 235,4 MDH, soit environ 20\,\% des actifs.
+
+% =====================================================================
+\section{Étape 5 --- Allouer}
+% =====================================================================
+
+\subsection{Cadre théorique : allocation du capital}
+
+Soient $L_1,\dots,L_d$ les pertes des blocs et, pour des poids $\lambda\in\Lambda\subset\mathbb R^d\setminus\{0\}$ avec $\mathbf 1\in\Lambda$, $L(\lambda)=\sum_i\lambda_iL_i$ et $r_\varrho(\lambda)=\varrho(L(\lambda))$ \cite[\S8.5.1]{QRM}. Une allocation $(AC_1,\dots,AC_d)$ est \emph{complète} si $\varrho(L)=\sum_iAC_i$ \cite[éq.~(8.60), p.~316]{QRM}. \code{code-etape5}
+
+\begin{theoreme}[Règle d'Euler {\cite[éq.~(8.61), p.~316]{QRM}}]
+Si $r$ est positivement homogène ($r(t\lambda)=t\,r(\lambda)$ pour $t>0$) et différentiable en $\lambda$, alors $r(\lambda)=\sum_{i=1}^d\lambda_i\,\frac{\partial r}{\partial\lambda_i}(\lambda)$. En $\lambda=\mathbf 1$ : $\varrho(L)=\sum_{i=1}^d\frac{\partial r}{\partial\lambda_i}(\mathbf 1)$.
+\end{theoreme}
+
+\begin{definition}[Principe d'allocation d'Euler {\cite[Déf.~8.41, p.~317]{QRM}}]
+Si $r_\varrho$ est une fonction de mesure de risque positivement homogène, différentiable en $\lambda=\mathbf 1$, l'allocation d'Euler associée à $\varrho$ a pour contributions $AC_i=\frac{\partial r_\varrho}{\partial\lambda_i}(\mathbf 1)$, $1\le i\le d$.
+\end{definition}
+
+\begin{proposition}[Principe de covariance {\cite[\S8.5.2, p.~317]{QRM}}]
+Pour $r_{SD}(\lambda)=\sqrt{\operatorname{var}(L(\lambda))}=(\lambda^\top\Sigma\lambda)^{1/2}$, on a $AC_i=\dfrac{\operatorname{cov}(L_i,L)}{\sqrt{\operatorname{var}(L)}}$. Pour $\varrho(L)=\mathbb E(L)+\kappa\,\mathrm{SD}(L)$, $AC_i=\mathbb E(L_i)+\kappa\,\dfrac{\operatorname{cov}(L_i,L)}{\sqrt{\operatorname{var}(L)}}$.
+\end{proposition}
+
+\begin{proposition}[Contributions à l'ES {\cite[éq.~(8.64), p.~319]{QRM}}]
+Si la densité de $L$ est strictement positive, l'allocation d'Euler pour l'ES est
+\[
+AC_i=\mathbb E\big[L_i\mid L\ge\VaR_\alpha(L)\big],\qquad L=L(\mathbf 1).
+\]
+\end{proposition}
+
+\begin{corollaire}[Pertes elliptiques {\cite[Cor.~8.43, p.~319]{QRM}}]
+Soit $r$ la fonction de mesure de risque d'une mesure $\varrho$ positivement homogène et invariante en loi, et soit $L\sim E_d(0,\Sigma,\psi)$. Alors, sous l'allocation d'Euler,
+\[
+\frac{AC_i}{AC_j}=\frac{\sum_{k=1}^d\Sigma_{ik}}{\sum_{k=1}^d\Sigma_{jk}},\qquad 1\le i,j\le d,
+\]
+quelle que soit la mesure (écart-type, VaR, ES).
+\end{corollaire}
+
+\begin{proposition}[Partage du bénéfice de diversification {\cite[\S8.5.3, éq.~(8.67), p.~320--321]{QRM}}]
+Soit $\varrho$ positivement homogène et sous-additive, de fonction $r$ continûment différentiable sur $\mathbb R^d\setminus\{0\}$. Alors les contributions d'Euler vérifient $AC_i\le\varrho(L_i)$ pour tout $i$ : chaque bloc bénéficie de la diversification.
+\end{proposition}
+
+\begin{proposition}[Signal marginal Euler contre proportionnelle]
+Soient $E_i=\ES(L_i)$, $c=\ES(S)/\sum_jE_j$, $AC_i^P=c\,E_i$ et $D(\lambda)=r(\lambda)/\sum_i\lambda_iE_i$ le ratio de diversification. Alors
+\[
+\frac{\partial D}{\partial\lambda_i}(\mathbf 1)=\frac{AC_i^E-AC_i^P}{\sum_jE_j},
+\qquad\text{donc}\qquad AC_i^E>AC_i^P\iff\frac{\partial D}{\partial\lambda_i}(\mathbf 1)>0 .
+\]
+\end{proposition}
+
+\begin{proof}
+Règle du quotient avec $N(\lambda)=\sum_k\lambda_kE_k$ : $\partial_iD=(\partial_ir\,N-r\,E_i)/N^2$. En $\lambda=\mathbf 1$, $\partial_ir=AC_i^E$ et $r(\mathbf 1)=c\,N(\mathbf 1)$, d'où le résultat. L'allocation proportionnelle est l'allocation d'Euler de $\tilde r(\lambda)=c\sum_i\lambda_iE_i$, qui suppose le ratio de diversification figé.
+\end{proof}
+
+\subsection{Allocation d'Euler et allocation proportionnelle (copule de Student)}
+
+\[AC_i^{E}=\mathbb E\big[L_i\mid S\ge\VaR_{99}(S)\big],\qquad
+AC_i^{P}=\ES(S)\,\frac{\ES(L_i)}{\sum_j\ES(L_j)}.\]
+
+\begin{table}[H]
+\centering
+\caption{Allocation de l'ES 99\,\% du total (copule de Student, MDH).}
+\begin{tabular}{lrrr}
+\toprule
+ & MASI & Europe & Obligations \\
+\midrule
+ES autonome $\ES(L_i)$ & 57,47 & 47,02 & 186,43 \\
+Euler $AC_i^E$ & 37,38 & 28,47 & 169,52 \\
+Part du capital (Euler) & 16\,\% & 12\,\% & 72\,\% \\
+Proportionnelle $AC_i^P$ & 46,49 & 38,05 & 150,83 \\
+$d_i=AC_i^E/\ES(L_i)$ & 0,65 & 0,61 & 0,91 \\
+Capital d'Euler par MDH investi & 0,12 & 0,14 & 0,24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\textwidth]{fig_allocation.png}
+\caption{Allocation de l'ES 99\,\% (copule de Student) : Euler contre proportionnelle.}
+\end{figure}
+
+Avec $c=\ES(S)/\sum_j\ES(L_j)=0{,}81$ et le ratio de diversification $D(\lambda)=r(\lambda)/\sum_i\lambda_i\ES(L_i)$ : $AC_i^E>AC_i^P\iff d_i>c\iff\partial D/\partial\lambda_i>0$. Les obligations ($d_3=0{,}91>c$) dégradent la diversification à la marge, les actions ($d_1=0{,}65$, $d_2=0{,}61$) l'améliorent. Pour 100 MDH investis, une obligation longue consomme 24 MDH de capital, une action 12 à 14 MDH.
+
+% =====================================================================
+\section{Question spécifique --- Effet de change sur la poche européenne}
+% =====================================================================
+
+\subsection{Cadre théorique}
+
+La décomposition repose sur le principe de covariance et sur le corollaire 8.43 de \cite{QRM}, énoncés à l'étape 5, appliqués aux deux « unités » $r_C$ et $r_F$ de la perte $r_2=r_C+r_F$. Le couple $(r_C,r_F)$ est bivarié normal, donc elliptique : la loi est méta-gaussienne à marges normales, c'est-à-dire une copule gaussienne de paramètre $\rho$ \cite[\S8.3]{RM}. \code{code-qs}
+
+\begin{proposition}[Amortissement et seuil de couverture]
+Avec $\sigma_\perp^2=\sigma_C^2+\sigma_F^2$ :
+(i) $\sigma_2^2-\sigma_\perp^2=2\rho\,\sigma_C\sigma_F$, donc $\sigma_2<\sigma_\perp\iff\rho<0$ ;
+(ii) $\sigma_2<\sigma_C\iff\rho<-\sigma_F/(2\sigma_C)$ ;
+(iii) en couvrant une fraction $1-h$ du change, $\operatorname{Var}(r_C+h\,r_F)$ est minimale en $h^*=-\rho\,\sigma_C/\sigma_F$, de valeur $\sigma_C^2(1-\rho^2)$.
+\end{proposition}
+
+\begin{proof}
+(i) et (ii) découlent de $\sigma_2^2=\sigma_C^2+\sigma_F^2+2\rho\sigma_C\sigma_F$ (diviser par $\sigma_F>0$ pour (ii)). (iii) : $\operatorname{Var}(h)=\sigma_C^2+h^2\sigma_F^2+2h\rho\sigma_C\sigma_F$ est un trinôme en $h$ minimal en $h^*$.
+\end{proof}
+
+Modèle : $r_2=r_C+r_F$, $(r_C,r_F)$ bivarié normal ; perte linéarisée $L_2\approx-200\,r_2$.
+
+\subsection{Vérification de l'hypothèse gaussienne}
+
+La décomposition repose sur la normalité conjointe de $(r_C,r_F)$, déjà supposée à l'étape 1 pour le bloc Europe. Sur le QQ-plot de l'EUR/MAD (figure~\ref{fig:qq-eurmad}), les points suivent la droite au centre et dans la queue basse ; seules quelques fortes hausses de l'euro s'en écartent. La corrélation $\rho_{CF}=-0{,}112$ est significative à 5\,\% (test de Pearson, p-valeur 0,012). L'hypothèse gaussienne est raisonnable pour le change, ce qui justifie l'usage du principe de covariance et du corollaire 8.43.
+
+\subsection{Décomposition des variances et ratio d'Euler}
+
+\[\sigma_2^2=\sigma_C^2+\sigma_F^2+2\rho\sigma_C\sigma_F,\qquad
+\frac{AC_C}{AC_F}=\frac{\sigma_C^2+\rho\sigma_C\sigma_F}{\sigma_F^2+\rho\sigma_C\sigma_F}.\]
+Par le corollaire 8.43 de QRM, ce ratio est le même pour l'écart-type, la VaR et l'ES (pertes elliptiques centrées).
+
+\begin{table}[H]
+\centering
+\caption{Décomposition du risque de la poche européenne (grandeurs annuelles).}
+\begin{tabular}{lr}
+\toprule
+Grandeur & Valeur \\
+\midrule
+Variance actions $\sigma_C^2$ & 0,01508 \\
+Variance change $\sigma_F^2$ & 0,00104 \\
+Corrélation $\rho$ & $-0{,}1120$ \\
+$\operatorname{Cov}(r_C,r_2)$ & 0,01464 \\
+$\operatorname{Cov}(r_F,r_2)$ & 0,00059 \\
+Ratio actions / change $AC_C/AC_F$ & 24,65 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le ratio 24,65 : 1 attribue $24{,}65/25{,}65\approx96\%$ du risque de la poche au CAC 40 et 4\,\% au change.
+
+\subsection{Amortissement et seuil de couverture}
+
+\[\sigma_2<\sigma_\perp\iff\rho<0,\qquad \sigma_2<\sigma_C\iff\rho<-\frac{\sigma_F}{2\sigma_C}.\]
+
+\begin{table}[H]
+\centering
+\caption{Volatilités annuelles de la poche européenne selon la dépendance au change.}
+\begin{tabular}{lr}
+\toprule
+ & Valeur \\
+\midrule
+$\sigma_2$ (corrélation réelle $\rho=-0{,}112$) & 0,1234 \\
+$\sigma_\perp$ (CAC et change indépendants) & 0,1270 \\
+$\sigma_C$ (change entièrement couvert) & 0,1228 \\
+Seuil de couverture $-\sigma_F/(2\sigma_C)$ & $-0{,}1311$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+$\sigma_2<\sigma_\perp$ : la corrélation négative réduit la volatilité de la poche. Mais $\rho=-0{,}112$ reste au-dessus du seuil $-0{,}131$, donc $\sigma_2>\sigma_C$ : le change ne joue pas le rôle d'une couverture nette.
+
+\subsection{Vérification dans la queue}
+
+Sur les 5\,\% de pires jours du CAC 40, l'EUR/MAD progresse en moyenne de 5,0 points de base, contre 0,54 point de base sur l'ensemble de la fenêtre : l'euro tend à monter quand le CAC baisse fortement.
+
+\paragraph{Conclusion.} Le risque de la poche européenne est à environ 96\,\% un risque actions. La corrélation négative entre CAC et EUR/MAD signifie que l'euro tend à monter quand le CAC baisse : il amortit les pertes ($\sigma_2<\sigma_\perp$). Cet amortissement ne suffit pas à faire du change une couverture nette ($\rho$ reste au-dessus du seuil $-\sigma_F/(2\sigma_C)$), et il n'est pas significatif en données hebdomadaires.
+
+% =====================================================================
+\begin{thebibliography}{9}
+\bibitem{QRM} A.~J. McNeil, R.~Frey et P.~Embrechts, \emph{Quantitative Risk Management: Concepts, Techniques and Tools}, édition révisée, Princeton University Press, Princeton, 2015.
+\bibitem{RM} D.~Ruppert et D.~S. Matteson, \emph{Statistics and Data Analysis for Financial Engineering, with R examples}, 2\textsuperscript{e} édition, Springer Texts in Statistics, Springer, New York, 2015, chapitre~8 (\emph{Copulas}).
+\bibitem{Cours} M.~Mraoua, \emph{Mesures de risque}, supports de cours, séances~1 à 3, INSEA, année universitaire 2026--2027.
+\end{thebibliography}
+
+% =====================================================================
+\newpage
+\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Code R}\label{annexe-R}
+% =====================================================================
+
+Les blocs ci-dessous s'exécutent dans l'ordre, dans une même session R ouverte à la racine du dépôt (les fichiers de rendements sont dans \texttt{Data/}). Chaque sous-section correspond à une section du rapport. Package utilisé en plus de R de base : \texttt{MASS}.
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Données et fenêtre d'estimation}\label{code-donnees}
+
+\begin{lstlisting}[language=R]
+rets <- read.csv("Data/returns_daily.csv")
+rets$Date <- as.Date(rets$Date)
+
+est <- tail(rets[rets$Date <= as.Date("2018-12-31"), ], 500)   # fenêtre d'estimation
+
+wk <- read.csv("Data/returns_weekly.csv")
+wk$Date <- as.Date(wk$Date)
+wk <- wk[wk$Date >= min(est$Date) & wk$Date <= as.Date("2018-12-31"), ]   # même fenêtre
+
+c(debut = format(min(est$Date)), fin = format(max(est$Date)),
+  seances = nrow(est), semaines = nrow(wk))
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Étape 1 --- Mesurer}\label{code-etape1}
+
+\begin{lstlisting}[language=R]
+alpha_var <- 0.995
+alpha_es  <- 0.99
+H         <- 250          # séances par an (règle de la racine du temps)
+
+# ---- Bloc 1 : actions MASI ----
+V1              <- 300
+moyenne_MASI    <- 0.06
+volatilite_MASI <- sd(est$MASI) * sqrt(H)
+
+mu    <- moyenne_MASI
+sigma <- volatilite_MASI
+beta  <- 1 - alpha_es
+
+EX_MASI   <- exp(mu + sigma^2 / 2)                                              # E[X]
+ES_X_beta <- exp(mu + sigma^2 / 2) * pnorm(sigma - qnorm(beta)) / (1 - beta)    # ES_{1-alpha}(X)
+
+ES_MASI  <- V1 * (1 - (EX_MASI - alpha_es * ES_X_beta) / (1 - alpha_es))
+VaR_MASI <- V1 * (1 - qlnorm(1 - alpha_var, mu, sigma))
+
+c(volatilite = volatilite_MASI, VaR = VaR_MASI, ES = ES_MASI)
+
+# ---- Bloc 3 : obligations longues ----
+V3       <- 700
+Duration <- 10
+sigma_L3 <- V3 * Duration * 0.01                                  # 70 MDH
+
+VaR_oblig <- sigma_L3 * qnorm(alpha_var)
+ES_oblig  <- sigma_L3 * dnorm(qnorm(alpha_es)) / (1 - alpha_es)
+
+c(VaR = VaR_oblig, ES = ES_oblig)
+
+# ---- Bloc 2 : actions zone euro (CAC 40 en MAD) ----
+V2          <- 200
+moyenne_CAC <- 0.06
+moyenne_FX  <- 0
+
+volatilite_CAC <- sd(est$CAC)    * sqrt(H)
+volatilite_FX  <- sd(est$EURMAD) * sqrt(H)
+rho_CF         <- cor(est$CAC, est$EURMAD)
+
+mu2    <- moyenne_CAC + moyenne_FX
+sigma2 <- sqrt(volatilite_CAC^2 + volatilite_FX^2 + 2 * rho_CF * volatilite_CAC * volatilite_FX)
+
+VaR_EUR       <- V2 * (1 - qlnorm(1 - alpha_var, mu2, sigma2))
+EX_EUR        <- exp(mu2 + sigma2^2 / 2)
+ES_X_beta_EUR <- exp(mu2 + sigma2^2 / 2) * pnorm(sigma2 - qnorm(beta)) / (1 - beta)
+ES_EUR        <- V2 * (1 - (EX_EUR - alpha_es * ES_X_beta_EUR) / (1 - alpha_es))
+
+c(sigma_CAC = volatilite_CAC, sigma_FX = volatilite_FX, rho_CF = rho_CF,
+  sigma_2 = sigma2, VaR = VaR_EUR, ES = ES_EUR)
+
+# ---- Vérification de la normalité et de la corrélation (figure 1) ----
+qqnorm(as.numeric(scale(est$EURMAD)), main = "QQ-plot normal — EUR/MAD (standardisé)",
+       pch = 16, cex = 0.6)
+qqline(as.numeric(scale(est$EURMAD)), col = "royalblue", lwd = 1.5)
+
+cor.test(est$CAC, est$EURMAD)$p.value        # significativité de rho_CF
+
+# ---- Synthèse ----
+etape1 <- data.frame(
+  Bloc    = c("MASI", "Europe (CAC en MAD)", "Obligations"),
+  VaR_995 = c(VaR_MASI, VaR_EUR, VaR_oblig),
+  ES_99   = c(ES_MASI,  ES_EUR,  ES_oblig)
+)
+etape1$ES_sur_VaR <- etape1$ES_99 / etape1$VaR_995
+etape1
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Étape 2 --- Estimer}\label{code-etape2}
+
+\begin{lstlisting}[language=R]
+L_jour <- 300 * (1 - exp(est$MASI)) + 200 * (1 - exp(est$CAC_MAD))
+n_jour <- length(L_jour)
+
+a_var <- 0.99
+a_es  <- 0.975
+
+c(moyenne = mean(L_jour), ecart_type = sd(L_jour),
+  asymetrie = mean((L_jour - mean(L_jour))^3) / sd(L_jour)^3,
+  exces_kurtosis = mean((L_jour - mean(L_jour))^4) / sd(L_jour)^4 - 3)
+
+# ---- Méthode 1 : estimateur empirique ----
+var_emp <- function(x, a) sort(x)[ceiling(length(x) * a)]
+es_emp  <- function(x, a) {
+  s <- sort(x); n <- length(s); k <- ceiling(n * a)
+  (sum(s[(k + 1):n]) + (k - n * a) * s[k]) / (n * (1 - a))
+}
+
+VaR_emp <- var_emp(L_jour, a_var)
+ES_emp  <- es_emp(L_jour, a_es)
+c(VaR = VaR_emp, ES = ES_emp)
+
+# ---- Méthode 2 : loi normale ajustée (EMV) ----
+mu_hat    <- mean(L_jour)
+sigma_hat <- sqrt(mean((L_jour - mu_hat)^2))          # EMV : division par n
+
+VaR_norm <- mu_hat + sigma_hat * qnorm(a_var)
+ES_norm  <- mu_hat + sigma_hat * dnorm(qnorm(a_es)) / (1 - a_es)
+c(mu = mu_hat, sigma = sigma_hat, VaR = VaR_norm, ES = ES_norm)
+
+# ---- Adéquation : QQ-plots normal et Student (figure 2) ----
+library(MASS)
+fit_t  <- fitdistr(L_jour * 100, "t", start = list(m = 0, s = 250, df = 5),
+                   lower = c(-100, 1, 2.1))
+nu_fit <- unname(fit_t$estimate["df"])
+
+par(mfrow = c(1, 2))
+qqnorm(L_jour, main = "QQ-plot normal", pch = 16, cex = 0.6)
+qqline(L_jour, col = "royalblue", lwd = 1.5)
+
+qqplot(qt(ppoints(n_jour), df = nu_fit), L_jour,
+       main = sprintf("QQ-plot Student (nu = %.1f)", nu_fit),
+       xlab = "Quantiles théoriques t", ylab = "Quantiles empiriques (MDH)",
+       pch = 16, cex = 0.6)
+qqline(L_jour, distribution = function(p) qt(p, df = nu_fit), col = "royalblue", lwd = 1.5)
+par(mfrow = c(1, 1))
+
+# ---- Méthode 3 : POT, choix du seuil (figure 3) ----
+L_trie <- sort(L_jour)
+v_grid <- L_trie[floor(n_jour * seq(0.50, 0.96, by = 0.02))]
+e_v    <- sapply(v_grid, function(v) mean(L_jour[L_jour > v] - v))
+
+q_seuil <- 0.90
+u       <- L_trie[floor(n_jour * q_seuil)]          # seuil : quantile 90 %
+
+plot(v_grid, e_v, type = "b", pch = 16, col = "grey40",
+     xlab = "Seuil v (MDH)", ylab = "e(v) (MDH)", main = "Fonction d'excès moyen")
+abline(v = u, lty = 2, col = "royalblue")
+legend("topright", legend = sprintf("seuil retenu u = %.2f", u), lty = 2, col = "royalblue", bty = "n")
+
+# ---- Méthode 3 : POT, ajustement de la GPD ----
+# Log-vraisemblance négative de la GPD (paramètres : xi, log(beta))
+nll_gpd <- function(p, y) {
+  xi <- p[1]; b <- exp(p[2])
+  if (abs(xi) < 1e-8) return(length(y) * log(b) + sum(y) / b)      # cas exponentiel
+  z <- 1 + xi * y / b
+  if (any(z <= 0)) return(1e10)                                      # hors du support
+  length(y) * log(b) + (1 + 1 / xi) * sum(log(z))
+}
+
+pot <- function(x, q) {
+  n   <- length(x)
+  u   <- sort(x)[floor(n * q)]
+  y   <- x[x > u] - u                                  # excès au-dessus du seuil
+  N_u <- length(y)
+  fit <- optim(c(0.1, log(mean(y))), nll_gpd, y = y,
+               control = list(reltol = 1e-12, maxit = 5000))
+  xi  <- fit$par[1]; b <- exp(fit$par[2])
+  VaR <- function(a) u + b / xi * ((n / N_u * (1 - a))^(-xi) - 1)
+  c(u = u, N_u = N_u, xi = xi, beta = b,
+    VaR = VaR(a_var), ES = VaR(a_es) / (1 - xi) + (b - xi * u) / (1 - xi))   # ES valable si xi < 1
+}
+
+res_pot <- pot(L_jour, q_seuil)
+res_pot
+
+# Stabilité selon le seuil
+round(t(sapply(c(0.85, 0.88, 0.90, 0.92, 0.95), function(q) pot(L_jour, q))), 3)
+
+# ---- Intervalle de confiance bootstrap (figure 4) ----
+B <- 10000
+set.seed(777)
+
+boot <- matrix(NA, nrow = B, ncol = 2, dimnames = list(NULL, c("VaR99", "ES975")))
+for (b in 1:B) {
+  x <- sample(L_jour, size = n_jour, replace = TRUE)     # 1. rééchantillon avec remise
+  boot[b, "VaR99"] <- var_emp(x, a_var)                  # 2. recalcul
+  boot[b, "ES975"] <- es_emp(x, a_es)
+}
+
+IC <- apply(boot, 2, quantile, probs = c(0.025, 0.975))  # 3. quantiles 2,5 % et 97,5 %
+se <- apply(boot, 2, sd)
+
+data.frame(estimation = c(VaR_emp, ES_emp),
+           borne_inf  = IC[1, ], borne_sup = IC[2, ], ecart_type = se)
+
+par(mfrow = c(1, 2))
+hist(boot[, "VaR99"], breaks = 50, main = "Bootstrap VaR 99 %", xlab = "MDH", col = "grey85")
+abline(v = IC[, "VaR99"], col = "red", lty = 2)
+hist(boot[, "ES975"], breaks = 50, main = "Bootstrap ES 97,5 %", xlab = "MDH", col = "grey85")
+abline(v = IC[, "ES975"], col = "red", lty = 2)
+par(mfrow = c(1, 1))
+
+# ---- Synthèse ----
+etape2 <- data.frame(
+  Methode = c("Empirique", "Normale ajustée (EMV)", "POT (u = q90 %)"),
+  VaR_99  = c(VaR_emp, VaR_norm, res_pot["VaR"]),
+  ES_975  = c(ES_emp,  ES_norm,  res_pot["ES"])
+)
+etape2$ES_sur_VaR <- etape2$ES_975 / etape2$VaR_99
+etape2
+
+# ---- Passage journalier -> annuel : diagnostics ----
+ratio_variance <- function(x, q) {
+  s <- stats::filter(x, rep(1, q), sides = 1)
+  var(s[!is.na(s)]) / (q * var(x))
+}
+sapply(c("MASI", "CAC", "EURMAD", "CAC_MAD"), function(v) {
+  x <- est[[v]]
+  c(vol_annuelle = sd(x) * sqrt(H),
+    rho_1        = acf(x, plot = FALSE)$acf[2],
+    p_LjungBox_r2 = Box.test(x^2, lag = 10, type = "Ljung-Box")$p.value,
+    ratio_var_20 = ratio_variance(x, 20))
+})
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Étape 3 --- Tester}\label{code-etape3}
+
+\begin{lstlisting}[language=R]
+rets <- read.csv("Data/returns_daily.csv")
+rets$Date <- as.Date(rets$Date)
+
+L <- 300 * (1 - exp(rets$MASI)) + 200 * (1 - exp(rets$CAC_MAD))
+
+dates_test <- which(format(rets$Date, "%Y") == "2019")
+T <- length(dates_test)
+print(T)
+
+# ---- Fenêtre glissante : VaR 99 % empirique et normale ----
+VaR_emp  <- numeric(T)
+VaR_norm <- numeric(T)
+
+for (j in seq_along(dates_test)) {
+  i     <- dates_test[j]
+  train <- L[(i - 500):(i - 1)]
+  VaR_emp[j] <- sort(train)[ceiling(500 * 0.99)]
+
+  mu    <- mean(train)
+  sigma <- sqrt(mean((train - mu)^2))
+  VaR_norm[j] <- mu + sigma * qnorm(0.99)
+}
+
+pertes_test <- L[dates_test]
+
+I_emp  <- as.integer(pertes_test > VaR_emp)
+I_norm <- as.integer(pertes_test > VaR_norm)
+sum(I_emp)
+sum(I_norm)
+
+# ---- Test de Kupiec ----
+kupiec <- function(I, alpha = 0.99) {
+  T     <- length(I)
+  x     <- sum(I)
+  p0    <- 1 - alpha
+  p_hat <- x / T
+
+  LR      <- 2 * (dbinom(x, T, p_hat, log = TRUE) - dbinom(x, T, p0, log = TRUE))
+  p_value <- pchisq(LR, df = 1, lower.tail = FALSE)
+
+  return(c(exceptions = x, frequence = p_hat, LR = LR, p_value = p_value))
+}
+
+kupiec(I_emp)
+kupiec(I_norm)
+
+# ---- Méthode POT sur fenêtre glissante ----
+# Log-vraisemblance négative de la loi de Pareto généralisée
+logvraisn_gpd <- function(p, y) {
+  xi   <- p[1]
+  beta <- exp(p[2])
+
+  # Cas limite : xi = 0 (loi exponentielle)
+  if (abs(xi) < 1e-8) {
+    return(length(y) * log(beta) + sum(y) / beta)
+  }
+
+  z <- 1 + xi * y / beta
+
+  # Respect du domaine de la GPD
+  if (any(z <= 0)) {
+    return(1e10)
+  }
+
+  return(length(y) * log(beta) + (1 + 1 / xi) * sum(log(z)))
+}
+
+estimer_pot <- function(train) {
+  n <- length(train)
+
+  # Seuil à 90 %
+  L_trie <- sort(train)
+  u      <- L_trie[floor(n * 0.90)]
+
+  # Les excès
+  y   <- train[train > u] - u
+  N_u <- length(y)
+
+  # Estimation des paramètres GPD
+  fit <- optim(
+    par = c(0.1, log(mean(y))),
+    fn = logvraisn_gpd,
+    y = y,
+    control = list(reltol = 1e-12, maxit = 5000)
+  )
+
+  if (fit$convergence != 0) {
+    warning("Optimisation POT non convergée")
+  }
+
+  xi   <- fit$par[1]
+  beta <- exp(fit$par[2])
+
+  # Fonction quantile POT
+  var_pot <- function(alpha) {
+    a <- n * (1 - alpha) / N_u
+    if (abs(xi) < 1e-8) {
+      return(u - beta * log(a))
+    }
+    u + beta / xi * (a^(-xi) - 1)
+  }
+
+  # Prévisions de risque
+  VaR99  <- var_pot(0.99)
+  VaR975 <- var_pot(0.975)
+
+  ES975 <- if (xi < 1) {
+    (VaR975 + beta - xi * u) / (1 - xi)
+  } else {
+    NA_real_
+  }
+
+  return(c(VaR99 = VaR99, VaR975 = VaR975, ES975 = ES975,
+           xi = xi, beta = beta, N_u = N_u))
+}
+
+VaR_POT    <- numeric(T)
+VaR975_POT <- numeric(T)
+ES_POT     <- numeric(T)
+xi_POT     <- numeric(T)
+beta_POT   <- numeric(T)
+
+for (j in seq_along(dates_test)) {
+  i     <- dates_test[j]
+  train <- L[(i - 500):(i - 1)]
+
+  resultat <- estimer_pot(train)
+
+  VaR_POT[j]    <- resultat["VaR99"]
+  VaR975_POT[j] <- resultat["VaR975"]
+  ES_POT[j]     <- resultat["ES975"]
+  xi_POT[j]     <- resultat["xi"]
+  beta_POT[j]   <- resultat["beta"]
+}
+
+head(data.frame(Date = rets$Date[dates_test], VaR99_POT = VaR_POT, ES975_POT = ES_POT))
+
+# Exceptions POT à 99 % et test de Kupiec
+I_POT <- as.integer(pertes_test > VaR_POT)
+sum(I_POT)
+kupiec(I_POT)
+
+# ---- Backtesting de l'ES 97,5 % : statistique Z2 ----
+alpha <- 0.975
+
+VaR975_emp  <- numeric(T)
+ES975_emp   <- numeric(T)
+VaR975_norm <- numeric(T)
+ES975_norm  <- numeric(T)
+
+for (j in seq_along(dates_test)) {
+  i     <- dates_test[j]
+  train <- L[(i - 500):(i - 1)]
+
+  n <- length(train)
+  s <- sort(train)
+
+  # Méthode empirique
+  k <- ceiling(n * alpha)
+  VaR975_emp[j] <- s[k]
+  ES975_emp[j]  <- (sum(s[(k + 1):n]) + (k - n * alpha) * s[k]) / (n * (1 - alpha))
+
+  # Méthode normale
+  mu    <- mean(train)
+  sigma <- sqrt(mean((train - mu)^2))
+  VaR975_norm[j] <- mu + sigma * qnorm(alpha)
+  ES975_norm[j]  <- mu + sigma * dnorm(qnorm(alpha)) / (1 - alpha)
+}
+
+calcul_Z2 <- function(pertes, VaR, ES, alpha = 0.975) {
+  I  <- as.integer(pertes > VaR)
+  Z2 <- mean((pertes * I) / ((1 - alpha) * ES)) - 1
+  return(c(exceptions = sum(I), Z2 = Z2))
+}
+
+z_emp  <- calcul_Z2(pertes_test, VaR975_emp,  ES975_emp)
+z_norm <- calcul_Z2(pertes_test, VaR975_norm, ES975_norm)
+z_pot  <- calcul_Z2(pertes_test, VaR975_POT,  ES_POT)
+
+resultats_Z2 <- data.frame(
+  Methode        = c("Empirique", "Normale", "POT"),
+  Exceptions_975 = c(z_emp["exceptions"], z_norm["exceptions"], z_pot["exceptions"]),
+  Z2             = c(z_emp["Z2"], z_norm["Z2"], z_pot["Z2"])
+)
+print(resultats_Z2)
+
+# ---- p-valeur de Z2 par Monte Carlo ----
+p <- 1 - alpha
+n <- 500
+
+# Les 500 pertes qui précèdent 2019
+L0 <- L[(min(dates_test) - n):(min(dates_test) - 1)]
+
+# Estimateur empirique
+est_emp <- function(w) {
+  s <- sort(w)
+  n <- length(s)
+  k <- ceiling(n * alpha)
+  q  <- s[k]
+  es <- (sum(s[(k + 1):n]) + (k - n * alpha) * s[k]) / (n * (1 - alpha))
+  c(q = q, es = es)
+}
+
+# Estimateur normal
+est_norm <- function(w) {
+  mu    <- mean(w)
+  sigma <- sqrt(mean((w - mu)^2))
+  z     <- qnorm(alpha)
+  q  <- mu + sigma * z
+  es <- mu + sigma * dnorm(z) / p
+  c(q = q, es = es)
+}
+
+# Estimateur POT : fonction de l'étape précédente
+est_pot <- function(w) {
+  r <- estimer_pot(w)
+  c(q = unname(r["VaR975"]), es = unname(r["ES975"]))
+}
+
+simuler_Z2 <- function(generer, estimer, B = 100) {
+  Z_sim <- numeric(B)
+  for (b in seq_len(B)) {
+    # Nouvelle trajectoire de 742 pertes
+    X <- generer(n + T)
+    contributions <- numeric(T)
+
+    for (j in seq_len(T)) {
+      # Fenêtre glissante simulée
+      train <- X[j:(j + n - 1)]
+
+      # Réestimation
+      prediction <- estimer(train)
+      q  <- prediction["q"]
+      es <- prediction["es"]
+
+      if (!is.finite(q) || !is.finite(es) || es <= 0) {
+        stop("Prévision VaR/ES invalide : vérifier l'ajustement.")
+      }
+
+      # Perte simulée à tester
+      perte <- X[n + j]
+      I <- as.integer(perte > q)
+      contributions[j] <- perte * I / (p * es)
+    }
+
+    # Une statistique Z2 pour la trajectoire b
+    Z_sim[b] <- mean(contributions) - 1
+  }
+  return(Z_sim)
+}
+
+# 1. Générateur normal
+mu0    <- mean(L0)
+sigma0 <- sqrt(mean((L0 - mu0)^2))
+gen_norm <- function(N) {
+  rnorm(N, mean = mu0, sd = sigma0)
+}
+
+# 2. Générateur empirique
+gen_emp <- function(N) {
+  sample(L0, size = N, replace = TRUE)
+}
+
+# 3. Générateur semi-paramétrique POT
+pot0  <- estimer_pot(L0)
+u0    <- sort(L0)[floor(n * 0.90)]
+xi0   <- unname(pot0["xi"])
+beta0 <- unname(pot0["beta"])
+
+p_tail <- mean(L0 > u0)
+corps  <- L0[L0 <= u0]
+
+gen_pot <- function(N) {
+  X <- numeric(N)
+
+  # Décider quelles observations sont dans la queue
+  extreme <- runif(N) < p_tail
+
+  # Corps de la distribution : empirique
+  X[!extreme] <- sample(corps, sum(!extreme), replace = TRUE)
+
+  # Queue de la distribution : GPD
+  m <- sum(extreme)
+  if (m > 0) {
+    U <- runif(m)
+    Y <- if (abs(xi0) < 1e-8) {
+      -beta0 * log1p(-U)
+    } else {
+      beta0 / xi0 * ((1 - U)^(-xi0) - 1)
+    }
+    X[extreme] <- u0 + Y
+  }
+  return(X)
+}
+
+set.seed(42)
+B <- 1000
+
+# Simulations avec réestimation à chaque date
+Zsim_emp  <- simuler_Z2(gen_emp,  est_emp,  B)
+Zsim_norm <- simuler_Z2(gen_norm, est_norm, B)
+Zsim_pot  <- simuler_Z2(gen_pot,  est_pot,  B)
+
+pval_MC <- function(z_obs, z_sim) {
+  (1 + sum(z_sim >= z_obs)) / (length(z_sim) + 1)
+}
+
+resultats_MC <- data.frame(
+  Methode     = c("Empirique", "Normale", "POT"),
+  Z2_observe  = resultats_Z2$Z2,
+  p_valeur_MC = c(pval_MC(resultats_Z2$Z2[1], Zsim_emp),
+                  pval_MC(resultats_Z2$Z2[2], Zsim_norm),
+                  pval_MC(resultats_Z2$Z2[3], Zsim_pot)),
+  seuil_critique_5pct = c(quantile(Zsim_emp, 0.95),
+                          quantile(Zsim_norm, 0.95),
+                          quantile(Zsim_pot, 0.95))
+)
+print(resultats_MC)
+
+# ---- Score pinball ----
+pinball <- function(pertes, VaR, alpha = 0.99) {
+  mean((as.numeric(pertes <= VaR) - alpha) * (VaR - pertes))
+}
+
+score_emp  <- pinball(pertes_test, VaR_emp)
+score_norm <- pinball(pertes_test, VaR_norm)
+score_pot  <- pinball(pertes_test, VaR_POT)
+
+resultats_pinball <- data.frame(
+  Methode     = c("Empirique", "Normale", "POT"),
+  Score_moyen = c(score_emp, score_norm, score_pot)
+)
+resultats_pinball <- resultats_pinball[order(resultats_pinball$Score_moyen), ]
+print(resultats_pinball)
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Étape 4 --- Agréger}\label{code-etape4}
+
+\begin{lstlisting}[language=R]
+# ---- Tau de Kendall et matrice de corrélation ----
+y1   <- wk$MASI
+y2   <- wk$CAC_MAD
+n_wk <- length(y1)
+
+somme <- 0
+for (i in 1:(n_wk - 1)) {
+  for (j in (i + 1):n_wk) {
+    somme <- somme + sign((y1[i] - y1[j]) * (y2[i] - y2[j]))
+  }
+}
+tau12 <- somme / choose(n_wk, 2)
+
+tau <- matrix(c(1,     tau12, 0.2,
+                tau12, 1,     0.2,
+                0.2,   0.2,   1), nrow = 3, byrow = TRUE,
+              dimnames = list(c("MASI", "EUR", "OBL"), c("MASI", "EUR", "OBL")))
+R <- sin(pi * tau / 2)
+
+tau12
+R
+isSymmetric(R)          # symétrie
+eigen(R)$values         # valeurs propres > 0 : définie positive
+
+# ---- Simulation des copules ----
+nu    <- 4
+n_sim <- 10^6
+set.seed(777)
+
+A   <- t(chol(R))                                   # facteur triangulaire inférieur
+eps <- matrix(rnorm(3 * n_sim), nrow = n_sim)
+Z   <- eps %*% t(A)
+round(cor(Z) - R, 4)                                # écarts de l'ordre de 0,001
+
+U_Gauss <- pnorm(Z)
+W       <- rchisq(n_sim, df = nu)                   # un W par scénario (par ligne)
+U_stud  <- pt(Z / sqrt(W / nu), df = nu)
+
+# ---- Pertes annuelles et ES du total ----
+pertes <- function(U) {
+  L1 <- V1 * (1 - exp(moyenne_MASI + volatilite_MASI * qnorm(1 - U[, 1])))   # MASI
+  L2 <- V2 * (1 - exp(mu2          + sigma2          * qnorm(1 - U[, 2])))   # Europe
+  L3 <- V3 * Duration * 0.01 * qnorm(U[, 3])                                 # obligations
+  cbind(L1 = L1, L2 = L2, L3 = L3, S = L1 + L2 + L3)
+}
+
+ES_sim <- function(x, a = 0.99) mean(x[x >= quantile(x, a)])     # moyenne des 1 % pires
+
+resultat <- function(U) {
+  L    <- pertes(U)
+  ES_i <- apply(L[, c("L1", "L2", "L3")], 2, ES_sim)            # ES autonomes
+  ES_S <- ES_sim(L[, "S"])                                       # ES du total
+  c(ES_i, somme_ES = sum(ES_i), ES_total = ES_S)
+}
+
+tab <- rbind(Gauss = resultat(U_Gauss), Student = resultat(U_stud))
+round(tab, 2)
+
+# ---- Dépendance de queue ----
+lambda_t <- function(rho, nu) 2 * pt(-sqrt((nu + 1) * (1 - rho) / (1 + rho)), df = nu + 1)
+
+Lambda <- lambda_t(R, nu)
+diag(Lambda) <- 1
+round(Lambda, 3)
+
+# ---- Bénéfice de diversification ----
+data.frame(DB_MDH = tab[, "somme_ES"] - tab[, "ES_total"],
+           DB_pct = 100 * (1 - tab[, "ES_total"] / tab[, "somme_ES"]))
+
+# ---- Queue de la perte totale (figure 6) ----
+S_g <- pertes(U_Gauss)[, "S"]
+S_t <- pertes(U_stud)[, "S"]
+seuil_queue <- quantile(S_g, 0.95)
+hist(S_t[S_t > seuil_queue], breaks = 80, freq = FALSE, col = rgb(0.85, 0.3, 0.3, 0.4),
+     border = NA, main = "Queue de la perte totale (au-delà du quantile 95 % gaussien)",
+     xlab = "Perte annuelle totale S (MDH)")
+hist(S_g[S_g > seuil_queue], breaks = 80, freq = FALSE, col = rgb(0.3, 0.4, 0.85, 0.4),
+     border = NA, add = TRUE)
+abline(v = tab[, "ES_total"], col = c("royalblue", "firebrick"), lwd = 2, lty = 2)
+legend("topright", c("Gaussienne", "Student (nu = 4)", "ES 99 %"),
+       fill = c(rgb(0.3, 0.4, 0.85, 0.4), rgb(0.85, 0.3, 0.3, 0.4), NA),
+       border = NA, lty = c(NA, NA, 2), bty = "n")
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Étape 5 --- Allouer}\label{code-etape5}
+
+\begin{lstlisting}[language=R]
+L_sim <- pertes(U_stud)
+pire  <- L_sim[, "S"] >= quantile(L_sim[, "S"], 0.99)
+
+AC_euler <- colMeans(L_sim[pire, c("L1", "L2", "L3")])
+ES_i     <- apply(L_sim[, c("L1", "L2", "L3")], 2, ES_sim)
+AC_prop  <- ES_sim(L_sim[, "S"]) * ES_i / sum(ES_i)
+
+allocation <- rbind(ES_autonome = ES_i, Euler = AC_euler, Proportionnelle = AC_prop,
+                    d_i = AC_euler / ES_i, Euler_par_MDH = AC_euler / c(V1, V2, V3))
+round(allocation, 2)
+
+# ---- Figure 7 ----
+barplot(rbind(AC_euler, AC_prop), beside = TRUE, names.arg = c("MASI", "Europe", "Obligations"),
+        col = c("grey30", "grey75"), ylab = "Capital alloué (MDH)",
+        main = "Allocation de l'ES 99 % — copule de Student")
+legend("topleft", c("Euler", "Proportionnelle"), fill = c("grey30", "grey75"), bty = "n")
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\needspace{10\baselineskip}
+\subsection{Question spécifique --- Effet de change}\label{code-qs}
+
+\begin{lstlisting}[language=R]
+# ---- Décomposition des variances et ratio d'Euler ----
+sigma_C <- volatilite_CAC
+sigma_F <- volatilite_FX
+rho     <- rho_CF
+
+cov_C <- sigma_C^2 + rho * sigma_C * sigma_F      # Cov(r_C, r_C + r_F)
+cov_F <- sigma_F^2 + rho * sigma_C * sigma_F      # Cov(r_F, r_C + r_F)
+
+data.frame(
+  Grandeur = c("Variance actions sigma_C^2", "Variance change sigma_F^2", "Corrélation rho",
+               "Cov(r_C, r_2)", "Cov(r_F, r_2)", "Ratio actions / change"),
+  Valeur   = round(c(sigma_C^2, sigma_F^2, rho, cov_C, cov_F, cov_C / cov_F), 7)
+)
+
+# ---- Amortissement et seuil de couverture ----
+sigma_2     <- sqrt(sigma_C^2 + sigma_F^2 + 2 * rho * sigma_C * sigma_F)
+sigma_indep <- sqrt(sigma_C^2 + sigma_F^2)
+seuil       <- -sigma_F / (2 * sigma_C)
+
+c(sigma_2 = sigma_2, sigma_independance = sigma_indep, sigma_couvert = sigma_C,
+  rho = rho, seuil = seuil)
+
+# ---- Vérification dans la queue ----
+q5 <- quantile(est$CAC, 0.05)
+c(change_moyen_pires_jours_pb = 1e4 * mean(est$EURMAD[est$CAC <= q5]),   # en points de base
+  change_moyen_global_pb      = 1e4 * mean(est$EURMAD),
+  p_valeur_correlation        = cor.test(est$CAC, est$EURMAD)$p.value)
+\end{lstlisting}
+
+% =====================================================================
+\section{Alignement des données (Python)}\label{annexe-python}
+% =====================================================================
+
+Script utilisé pour construire \texttt{prices\_aligned.csv}, \texttt{returns\_daily.csv} et \texttt{returns\_weekly.csv} à partir des exports Investing.com. Méthode : jointure interne sur les dates où les trois séries sont cotées.
+
+\begin{lstlisting}[language=Python]
+"""
+V4 Caisse Amane - backtest 2019
+Alignement des données uniquement : MASI, CAC 40, EUR/MAD (exports Investing.com, 2014-2019).
+Méthode : jointure interne sur les dates où les trois séries sont cotées.
+"""
+
+import numpy as np
+import pandas as pd
+
+FICHIERS = {
+    "MASI":   "Moroccan All Shares Historical Data.csv",
+    "CAC":    "CAC 40 Historical Data.csv",
+    "EURMAD": "EUR_MAD Historical Data.csv",
+}
+DEBUT, FIN = "2014-01-01", "2019-12-31"
+
+
+def charger_investing(chemin, nom):
+    """Lit un CSV Investing.com et renvoie le cours de clôture sous forme de série datée."""
+    df = pd.read_csv(chemin, encoding="utf-8-sig", thousands=",", usecols=["Date", "Price"])
+    df["Date"] = pd.to_datetime(df["Date"], format="%m/%d/%Y")    # format américain : mois en premier
+    s = df.set_index("Date")["Price"].astype(float).sort_index().loc[DEBUT:FIN]
+    s = s[~s.index.duplicated(keep="last")]                      # suppression des dates en double
+    s.name = nom
+    return s
+
+
+# 1. Chargement des trois séries
+series = {nom: charger_investing(chemin, nom) for nom, chemin in FICHIERS.items()}
+
+# 2. Jointure interne : on ne garde que les dates où les trois séries sont cotées
+prix = pd.concat(series.values(), axis=1, join="inner").dropna()
+
+# 3. CAC 40 converti en dirhams
+prix["CAC_MAD"] = prix["CAC"] * prix["EURMAD"]
+
+# 4. Rendements logarithmiques entre dates retenues consécutives
+journalier = np.log(prix).diff().dropna()
+hebdomadaire = np.log(prix.resample("W-FRI").last()).diff().dropna()
+
+# 5. Vérifications
+assert prix.index.is_monotonic_increasing
+assert np.allclose(journalier["CAC_MAD"], journalier["CAC"] + journalier["EURMAD"])
+for nom, s in series.items():
+    print(f"{nom:7s} {len(s):5d} lignes, {len(s.index.difference(prix.index)):3d} supprimées")
+print(f"Aligné : {len(prix)} dates, {prix.index[0].date()} -> {prix.index[-1].date()}")
+
+# 6. Sauvegarde
+prix.to_csv("prices_aligned.csv")
+journalier.to_csv("returns_daily.csv")
+hebdomadaire.to_csv("returns_weekly.csv")
+\end{lstlisting}
+
+\end{document}
