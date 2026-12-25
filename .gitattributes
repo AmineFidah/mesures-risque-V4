@@ -1,0 +1,5 @@
+# Keep the report (LaTeX source, Overleaf archive, PDFs) out of GitHub's language statistics,
+# so the bar shows the R code.
+Latex/** linguist-documentation
+Docs/** linguist-documentation
+*.tex linguist-documentation
